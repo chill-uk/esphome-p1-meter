@@ -133,7 +133,10 @@ This path works with a normal 3.3 V TTL USB-to-UART converter whose only usable 
 2. Connect one end of a **4.7 kΩ resistor** to the Jackery **PCB pad marked `GPIO0` (BOOT)** and the other end to **GND**. Keep it in place during the reset.
 3. Apply power to the Jackery.
 4. **Pulse `EN` LOW:** briefly connect the `EN` pad to GND, then release it, **while BOOT remains pulled low**. This resets the ESP32-C3 and makes it sample the boot strap.
-5. The ESP32-C3 should now be in ROM serial download mode. You can remove the BOOT pull-down **after** it has successfully entered download mode, but leave the Jackery powered and do not pulse EN again until you intend to boot normally.
+5. The ESP32-C3 samples GPIO9 **only when reset is released**. Once it enters ROM download mode, **you do not need to keep GPIO9 connected to GND**. For the easiest check, leave the 4.7 kΩ resistor attached until the first `chip_id` command succeeds; you can then remove it **without disconnecting power or resetting EN**.
+6. Keep the device powered and in download mode for backup, flashing and verification. Removing the resistor does **not** make the chip leave download mode. **Any reset or power cycle with GPIO9 released will boot the installed firmware normally**, rather than returning to download mode. To enter download mode again, reconnect the resistor and pulse EN LOW, then release EN.
+
+> **BOOT resistor timing:** **Hold GPIO9 LOW during reset only.** It is safe to leave the 4.7 kΩ resistor attached throughout flashing, but it is **not required** once download mode is entered. **Remove it before the final reset** to start ESPHome or the restored Jackery firmware. This applies to the PCB pad labelled `GPIO0`, which is the C3's GPIO9 boot strap.
 
 The tested board also entered download mode when BOOT was held low **before power-up**, without a separate EN pulse. The EN sequence above is particularly useful when the unit is already powered.
 
@@ -257,12 +260,50 @@ python3 -m esptool --chip esp32c3 --port "$PORT" --baud 115200 \
 
 If you are on Path A and need to re-enter the bootloader automatically for verification, use `--before default_reset --after no_reset` instead. For Path B, remove BOOT-to-GND before resetting EN to boot the restored firmware. In the tested case the original Jackery firmware booted and reconnected to Wi-Fi and Jackery services.
 
+## Serial output: confirm normal boot
+
+After flashing or restoring firmware, **release the GPIO9/BOOT pull-down**, reset the board with EN and monitor the original Jackery UART0 TX pin (`U0TXD`) at **115200 baud, 8N1**. Connect programmer RX to Jackery TX and share GND; no boot strap is needed for normal logging.
+
+For example, on macOS with a USB serial adapter:
+
+```bash
+screen /dev/cu.YOUR_PORT 115200
+```
+
+To exit `screen`, press **Ctrl+A**, then **K**, then **Y**. Close esptool before opening a serial monitor, since both need the same serial port.
+
+The following is a **short, redacted excerpt from a successful restore of the stock Jackery P1 firmware**; version and boot details are genuine to the tested unit, but this is not a complete log:
+
+```text
+ESP-ROM:esp32c3-eco7-20230720
+rst:0x1 (POWERON),boot:0xf (SPI_FAST_FLASH_BOOT)
+I (31) boot: ESP-IDF v5.3.3 2nd stage bootloader
+I (31) boot: chip revision: v1.1
+I (48) boot.esp32c3: SPI Flash Size : 4MB
+I (58) boot: Partition Table:
+I (92) boot:  3 ota_0            OTA app          00 10 00010000 00190000
+I (99) boot:  4 ota_1            OTA app          00 11 001a0000 00190000
+I (366) boot: Loaded app from partition at offset 0x10000
+I (389) app_init: Project name:     HB_P1
+I (411) app_init: ESP-IDF:          v5.3.3
+W (514) https_ota_app: Current Version:V1.01.112
+I (3624) gpio: GPIO[10]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0
+I (3624) button: IoT Button Version: 4.1.5
+I (5944) wifi_manager: Connected to AP
+I (6964) HTTP_SERVER: [HTTP server started]
+I (8454) mqtt_app: MQTT_EVENT_CONNECTED
+```
+
+**What to look for:** `SPI_FAST_FLASH_BOOT` and `Loaded app from partition` mean the device booted its installed application. They **do not** indicate ROM download mode. If you see these while intending to flash, repeat the GPIO9-low / EN-reset sequence and use the appropriate esptool `--before` options. ESPHome logs will differ from the stock-firmware example.
+
+**Privacy:** Stock Jackery firmware can print Wi-Fi passwords, device serial numbers, GUIDs, IP addresses, and MQTT authentication information in serial output. **Never publish an unredacted capture.**
+
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
 | `Failed to connect` | TX/RX are crossed, GND is common, Jackery is powered, BOOT is low **during** EN reset |
-| Basic UART converter never enters bootloader | Use `--before no_reset --after no_reset`; enter manually using the resistor and EN pad |
+| Basic UART converter never enters bootloader | Hold GPIO9 LOW **during EN reset**; use `--before no_reset --after no_reset`. The resistor may be removed **after** successful entry, without resetting again |
 | ESP32-S2/S3 bridge does not reset target | Confirm Bridge Configuration GPIO assignments and the BOOT/EN wiring |
 | Flash communication errors at 460800 | Retry 230400 or 115200 baud |
 | ESPHome starts but no meter readings | Check that GPIO7 request enable is HIGH and meter/cable is connected for *normal operation* |
