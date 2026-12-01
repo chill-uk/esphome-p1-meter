@@ -39,7 +39,7 @@ On the examined board, the test pads are arranged as follows **in the same orien
 
 **PCB naming trap:** The pad printed `GPIO0` is the **bootloader strap** on the tested board. For ESP32-C3 silicon, the boot strap is GPIO9, *not* silicon GPIO0. This distinction matters if you are comparing to a generic ESP32-C3 pinout.
 
-**Photograph:** Annotated programming-pad photograph will be added to `docs/images/`. Refer to the colour-key table below.
+![Jackery P1 programming pads and wires](images/jackery-p1-programming-pads.jpeg)
 
 The coloured circles in the photograph identify the **Jackery P1 board pads** (not universal USB-programmer wire colours):
 
@@ -90,9 +90,9 @@ The GPIO mapping below is **the configuration that worked with an ESP32-S2 Mini*
 | GPIO7 | `EN` | Target reset control |
 | GND | `GND` | Common ground |
 
-**Photograph pending:** A wiring photograph will be added to `docs/images/`.
+![ESP32-S2 bridge used during testing](images/esp32-s2-usb-bridge.jpeg)
 
-**Photograph pending:** A wiring photograph will be added to `docs/images/`.
+![ESP32-S2 bridge connected to Jackery P1](images/jackery-p1-bridge-wiring.jpeg)
 
 With the bridge running and plugged into your computer, locate its **virtual UART port** (for example `/dev/cu.usbmodem...` on macOS, `/dev/ttyACM0` on Linux, or `COMx` on Windows). This is the port for the *target Jackery*, not the port used to initially flash the bridge board.
 
