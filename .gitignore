@@ -1,0 +1,7 @@
+secrets.yaml
+*.bin
+*.uf2
+*.elf
+*.log
+.DS_Store
+__pycache__/
